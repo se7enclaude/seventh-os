@@ -177,14 +177,14 @@
   {
    "id": "se7en-iptv-player",
    "name": "se7en IPTV Player",
-   "subtitle": "Lecteur IPTV",
-   "tagline": "Ton abonnement Xtream Codes ou ta liste M3U, en grand, avec le guide des programmes.",
+   "subtitle": "Ton IPTV comme une plateforme de streaming",
+   "tagline": "Ton abonnement Xtream Codes ou ta liste M3U, présenté comme une plateforme de streaming.",
    "accent": "#EE2E37",
    "description": [
-    "Ajoute ton abonnement Xtream Codes (serveur, utilisateur, mot de passe) ou ta liste M3U : se7en IPTV Player range les chaînes, les films et les séries, avec le guide des programmes sur 7 jours. L'appli ne fournit aucune chaîne : elle lit l'abonnement que tu as déjà.",
-    "Zapping instantané au clavier, reprise des films et des séries là où tu t'es arrêté, replay et enregistrements sans dépasser les connexions de ton abonnement, profils avec contrôle parental. Lecteur mpv avec décodage matériel, interface en verre liquide."
+    "Ajoute ton abonnement Xtream Codes (serveur, utilisateur, mot de passe) ou ta liste M3U : se7en IPTV Player range tout comme une plateforme de streaming : bannière à la une, carrousels par catégorie, fiches détaillées, guide des programmes en grille. L'appli ne fournit aucune chaîne : elle lit l'abonnement que tu as déjà.",
+    "Recherche instantanée qui pardonne les fautes de frappe, reprise des films et des séries à la seconde près, épisode suivant automatique, replay, rappels et enregistrements. Lecteur mpv avec décodage matériel, plein écran et image dans l'image ; tout se pilote au clavier ou à la manette. Tes identifiants restent dans le Gestionnaire d'identifiants de Windows."
    ],
-   "features": ["TV en direct et guide des programmes en grille", "Films et séries avec reprise et épisode suivant", "Replay et enregistrements, rappels avant un programme", "Profils, contrôle parental, identifiants chiffrés"],
+   "features": ["Accueil en carrousels, fiches détaillées, recherche instantanée", "TV en direct, guide en grille, replay, rappels, enregistrements", "Films et séries avec reprise exacte et épisode suivant", "Clavier et manette, profils, contrôle parental"],
    "requires": "Windows 10/11 · un abonnement IPTV (Xtream Codes ou M3U)",
    "keeps": "Tes abonnements, favoris et réglages sont gardés.",
    "repo": "se7enclaude/se7en-iptv-player",
