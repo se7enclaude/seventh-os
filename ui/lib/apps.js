@@ -216,7 +216,14 @@
     await getFile(app, info.asset, file, { size: info.asset.size, sha256: info.sha256, onProgress: (d, t) => onStep && onStep({ phase: 'download', done: d, total: t }) });
     onStep && onStep({ phase: 'install' });
     if (app.kind === 'inno') {
+      // l'installateur ne sait pas toujours fermer une appli Electron ouverte (il annule alors : code 5) ;
+      // l'utilisateur a accepté de la fermer : on le fait avant
+      if (o.allowKill) {
+        for (const exe of [app.exe].concat(formerApps(app).map(f => f.exe))) if (exe) await run('taskkill.exe', ['/IM', exe, '/F']);
+        await new Promise(r => setTimeout(r, 1500));
+      }
       const r = await run(file, INNO_ARGS.concat(['/LOG=' + path.join(DIR, app.id + '-install.log')]));
+      if (r.code === 5) throw new Error('installation de ' + app.name + ' annulée : l\'appli est encore ouverte, quitte-la puis réessaie');
       if (r.code !== 0) throw new Error('installation de ' + app.name + ' interrompue (code ' + r.code + ')');
     } else {
       const exe = portableExe(app);
