@@ -563,6 +563,21 @@ document.addEventListener('keydown', (e) => {
   if (!onButton && e.key === ' ') btn = 'X';
   if (btn && press(btn)) e.preventDefault();
 });
+// Molette sur l'Accueil : une cartouche par cran, vers la gauche ou la droite (pavé tactile : on cumule
+// les petits mouvements). Dans la Bibliothèque, la molette fait défiler le rayonnage comme d'habitude.
+let wheelSum = 0, wheelAt = 0;
+$('#stage').addEventListener('wheel', (e) => {
+  if (state.all || state.sheet || !$('#confirm').hidden) return;
+  e.preventDefault();
+  const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  const now = performance.now();
+  if (now - wheelAt > 300) wheelSum = 0;
+  wheelSum += e.deltaMode === 1 ? d * 40 : d;
+  if (Math.abs(wheelSum) < 50 || now - wheelAt < 70) return;
+  wheelAt = now;
+  move(wheelSum > 0 ? 1 : -1, 0);
+  wheelSum = 0;
+}, { passive: false });
 // Manette (API Gamepad) : boutons standard (0 = A / croix, 1 = B / rond, 2 = X / carré, 3 = Y / triangle),
 // croix directionnelle ou stick gauche, avec répétition quand on reste appuyé.
 // Seules les manettes reconnues (mapping « standard ») comptent ; ce qui est déjà enfoncé quand une manette

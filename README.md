@@ -39,7 +39,7 @@ Champs de chaque entrée :
 
 L'écran d'accueil est pensé comme une console : les applis sont des cartouches posées sur un sol brillant, avec un
 voyant (vert : installée, couleur qui clignote : mise à jour), et toute l'interface prend la couleur (`accent`) de
-l'appli choisie. Onglets Accueil / Bibliothèque. Clavier : flèches, Entrée (A), Espace ou I (détails), Suppr
+l'appli choisie. Onglets Accueil / Bibliothèque. Molette ou flèches pour passer d'une cartouche à l'autre. Clavier : Entrée (A), Espace ou I (détails), Suppr
 (désinstaller), Échap (retour), Q / E (onglets). Une manette (Xbox, DualSense…) marche aussi : croix ou stick, A, B,
 X, Y, LB / RB. Petits sons d'interface, coupables en haut à droite.
 
