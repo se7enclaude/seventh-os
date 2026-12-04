@@ -35,11 +35,20 @@ Champs de chaque entrée :
   - `installDir`, `exe`, `shortcuts`.
   - `replaces` (si l'appli change de nom) : la liste de ses anciens emplacements `{ name, installDir, exe }`. Une ancienne installation est reconnue, la mise à jour installe sous le nouveau nom et met l'ancienne à la Corbeille.
 
+## Interface
+
+L'écran d'accueil est pensé comme une console : les applis sont des cartouches posées sur un sol brillant, avec un
+voyant (vert : installée, couleur qui clignote : mise à jour), et toute l'interface prend la couleur (`accent`) de
+l'appli choisie. Onglets Accueil / Bibliothèque. Clavier : flèches, Entrée (A), Espace ou I (détails), Suppr
+(désinstaller), Échap (retour), Q / E (onglets). Une manette (Xbox, DualSense…) marche aussi : croix ou stick, A, B,
+X, Y, LB / RB. Petits sons d'interface, coupables en haut à droite.
+
 ## Développement
 
 ```
 node tools/extract-electron.js      Electron 44.5.1 depuis le cache du PC -> .electron
-node tools/run.js [--dev]           lancer (--dev : sans code d'accès)
+node tools/run.js [--dev] [--isolated]  lancer (--dev : sans code d'accès ; --isolated : données à part, marche
+                                    même si le Seventh OS installé est ouvert)
 python tools/make_icons.py          icône du hub ; --app <id> <fichier.ico> : icône d'une appli
 node tools/build.js                 -> dist/release/SeventhOS-Setup-<version>.exe
 node tools/release.js publish "…"   release v<version> : installateur + latest.json

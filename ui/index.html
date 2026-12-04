@@ -13,7 +13,7 @@
 
 <!-- code d'accès (premier lancement) -->
 <section id="lock" class="lock" hidden>
-  <div class="lock-card glass">
+  <div class="lock-card">
     <img class="lock-logo" src="icons/seventh-os.png" alt="">
     <h1>SEVENTH <i>OS</i></h1>
     <p>Toutes les applis se7en au même endroit.<br>Entre ton code d'accès : il n'est demandé qu'une fois.</p>
@@ -25,40 +25,52 @@
   </div>
 </section>
 
-<!-- le hub -->
+<!-- le hub : la console. Une coque graphite, les applis rangées comme des cartouches ; tout s'éclaire
+     dans la couleur de l'appli choisie (--acc). -->
 <main id="hub" class="hub" hidden>
-  <header class="top">
-    <div class="brand glass">
-      <img src="icons/seventh-os.png" alt="">
-      <b>SEVENTH <i>OS</i></b>
+  <header class="bar">
+    <div class="brand">
+      <span class="power"></span>
+      <b>SEVENTH</b><i>OS</i>
     </div>
-    <div class="status glass" id="status"><span class="dot"></span><span class="txt">Connexion…</span></div>
+    <nav class="tabs" aria-label="Vues">
+      <span class="key lb">LB</span>
+      <button class="tab on" data-tab="home">Accueil</button>
+      <button class="tab" data-tab="all">Bibliothèque <em id="hero-sub"></em></button>
+      <span class="key rb">RB</span>
+    </nav>
     <div class="spacer"></div>
-    <button class="icon-btn glass" id="refresh" title="Actualiser">⟳</button>
+    <div class="sys">
+      <div class="status" id="status"><span class="led"></span><span class="txt">Connexion…</span></div>
+      <button class="sysbtn" id="refresh" title="Actualiser"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+      <button class="sysbtn" id="update-all" title="Tout mettre à jour" disabled><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><i class="badge" id="ups-badge" hidden></i></button>
+      <button class="sysbtn" id="sound" title="Sons de l'interface"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6"/><path class="wave" d="M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+      <button class="sysbtn" id="hub-btn" title="Seventh OS"><svg viewBox="0 0 24 24"><path d="M6 5h12l-7 14"/><path d="M9 12h6"/></svg><i class="badge" id="hub-badge" hidden>1</i></button>
+      <span class="sep"></span>
+      <div class="time"><span class="clock" id="clock"></span><span class="date" id="date"></span></div>
+      <svg class="wifi" id="wifi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5.2 12.3a10.4 10.4 0 0 1 13.6 0"/><path d="M8.4 15.7a5.6 5.6 0 0 1 7.2 0"/><circle cx="12" cy="19.2" r="1.3"/></svg>
+    </div>
   </header>
 
-  <div id="hub-update" class="banner glass" hidden></div>
-
-  <section class="hero">
-    <h2>Tes applis</h2>
-    <p id="hero-sub">Installe, ouvre et mets à jour toutes les applis se7en en un clic.</p>
-    <button id="update-all" class="btn primary" hidden>Tout mettre à jour</button>
+  <section class="stage" id="stage">
+    <div class="halo"></div>
+    <div class="rail-wrap"><div id="grid" class="rail" role="listbox" aria-label="Applis"></div></div>
   </section>
 
-  <section id="grid" class="grid"></section>
-  <footer class="foot" id="foot"></footer>
+  <section class="focus" id="focus"></section>
+  <footer class="hints" id="hints"></footer>
 </main>
 
 <!-- fiche d'une appli -->
 <div id="sheet" class="sheet" hidden>
   <div class="sheet-back" data-close></div>
-  <article class="sheet-card glass" id="sheet-card"></article>
+  <article class="sheet-card" id="sheet-card"></article>
 </div>
 
 <!-- confirmation -->
 <div id="confirm" class="sheet" hidden>
   <div class="sheet-back" data-cancel></div>
-  <div class="confirm-card glass">
+  <div class="confirm-card">
     <h3 id="confirm-title"></h3>
     <p id="confirm-text"></p>
     <div class="row end">

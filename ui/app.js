@@ -43,7 +43,7 @@ function md(text) {
 }
 const size = (n) => !n ? '' : n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' Go' : Math.round(n / 1e6) + ' Mo';
 function toast(msg, err) {
-  const t = h('div', { class: 'toast glass' + (err ? ' err' : '') }, msg);
+  const t = h('div', { class: 'toast' + (err ? ' err' : '') }, msg);
   $('#toasts').append(t);
   setTimeout(() => t.remove(), err ? 9000 : 5000);
 }
@@ -125,8 +125,9 @@ async function load() {
 }
 function setStatus(kind, txt) {
   const s = $('#status');
-  s.className = 'status glass ' + kind;
+  s.className = 'status ' + kind;
   $('.txt', s).textContent = txt;
+  $('#wifi').classList.toggle('off', kind === 'off');
 }
 
 // ------------------------------------------------------------------ état d'une appli
@@ -153,16 +154,18 @@ function busyInfo(busy) {
 }
 function busyBox(app, busy) {
   const { pct, txt } = busyInfo(busy);
-  return h('div', { 'data-busy': app.id }, h('div', { class: 'progress' + (pct == null ? ' indet' : '') }, h('i', { style: pct != null ? 'width:' + pct + '%' : null })), h('div', { class: 'busy-txt' }, txt));
+  return h('div', { class: 'busy', 'data-busy': app.id }, h('div', { class: 'progress' + (pct == null ? ' indet' : '') }, h('i', { style: pct != null ? 'width:' + pct + '%' : null })), h('div', { class: 'busy-txt' }, txt));
 }
 // Tic de progression (~4 / s) : on met à jour la barre et le texte déjà affichés, sans tout reconstruire
 // (le défilement des Nouveautés et les clics en cours restent). -> false s'il n'y a rien à mettre à jour.
 function patchBusy(app) {
   const busy = state.busy[app.id];
   if (!busy) return false;
-  const boxes = [...document.querySelectorAll('[data-busy]')].filter(el => el.getAttribute('data-busy') === app.id);
-  if (!boxes.length) return false;
   const { pct, txt } = busyInfo(busy);
+  const tile = tiles.get(app.id);
+  if (tile) updateTile(app, tile);
+  const boxes = [...document.querySelectorAll('[data-busy]')].filter(el => el.getAttribute('data-busy') === app.id);
+  if (!boxes.length) return !!tile && state.sheet !== app && selected() !== app;
   for (const box of boxes) {
     const bar = $('.progress', box), fill = $('.progress i', box), t = $('.busy-txt', box);
     if (!bar || !fill || !t) return false;
@@ -172,54 +175,220 @@ function patchBusy(app) {
   }
   return true;
 }
+const KEY_A = () => h('span', { class: 'key' }, 'A');
 function mainButton(app, v) {
   if (v.busy) return null;
-  if (v.installed && v.update) return h('button', { class: 'btn update', onclick: (e) => { e.stopPropagation(); doInstall(app); } }, 'Mettre à jour');
-  if (v.installed) return h('button', { class: 'btn primary', onclick: (e) => { e.stopPropagation(); doOpen(app); } }, 'Ouvrir');
-  return h('button', { class: 'btn primary', disabled: !(v.l && v.l.asset), onclick: (e) => { e.stopPropagation(); doInstall(app); } }, 'Installer');
+  if (v.installed && v.update) return h('button', { class: 'btn update', onclick: (e) => { e.stopPropagation(); doInstall(app); } }, KEY_A(), 'Mettre à jour');
+  if (v.installed) return h('button', { class: 'btn primary', onclick: (e) => { e.stopPropagation(); doOpen(app); } }, KEY_A(), 'Ouvrir');
+  return h('button', { class: 'btn primary', disabled: !(v.l && v.l.asset), onclick: (e) => { e.stopPropagation(); doInstall(app); } }, KEY_A(), 'Installer');
+}
+// l'action de la touche A / Entrée sur l'appli choisie
+function mainAction(app) {
+  const v = view(app);
+  if (v.busy) return;
+  sfx('ok');
+  if (v.installed && !v.update) doOpen(app);
+  else if (v.l && v.l.asset) doInstall(app);
+  else openSheet(app);
 }
 
-// ------------------------------------------------------------------ rendu
-// render() peut être appelé souvent : un seul vrai rendu par image (requestAnimationFrame)
+// ------------------------------------------------------------------ rendu : l'écran d'accueil façon console
+// Une rangée de tuiles (l'icône de l'appli en grand) ; la tuile choisie grossit, avec un halo, et l'appli
+// est détaillée dessous. Les tuiles sont gardées d'un rendu à l'autre (l'animation de sélection et le
+// défilement restent fluides) : on ne change que leurs classes.
+const SVG = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = d; return s; };
+const ICO = {
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/>',
+  trash: '<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 13h9l1-13"/>',
+  folder: '<path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9a1.5 1.5 0 0 0-1.5-1.5H12L10 5H4.5A1.5 1.5 0 0 0 3 6.5z"/>',
+};
+const tiles = new Map();
+const fill = (el, ...kids) => el.replaceChildren(...kids.flat(3).filter(c => c != null && c !== false));
+state.selId = null;
+state.all = false;
+const selected = () => state.apps.find(a => a.id === state.selId) || state.apps[0] || null;
+function select(app, scroll) {
+  if (!app) return;
+  const changed = state.selId !== app.id;
+  state.selId = app.id;
+  if (changed) { sfx('move'); render(); }
+  if (scroll !== false) requestAnimationFrame(() => { const t = tiles.get(app.id); if (t) t.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); });
+}
+function move(dx, dy) {
+  if (!state.apps.length) return;
+  let i = Math.max(0, state.apps.indexOf(selected()));
+  if (dy && state.all) {
+    // rayonnage : une rangée au-dessus / en dessous (cartouches de la même hauteur à l'écran)
+    const carts = [...$('#grid').children], top0 = carts[0] ? carts[0].offsetTop : 0;
+    const per = Math.max(1, carts.filter(c => c.offsetTop === top0).length);
+    i += dy * per;
+  } else i += dx;
+  const j = Math.min(state.apps.length - 1, Math.max(0, i));
+  if (j === state.apps.indexOf(selected())) sfx('edge');
+  select(state.apps[j]);
+}
+function setTab(all) {
+  if (state.all === all) return;
+  state.all = all;
+  sfx('tab');
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', (t.dataset.tab === 'all') === all));
+  render();
+  select(selected());
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => setTab(t.dataset.tab === 'all')));
+
+// couleur d'une appli -> { acc, ink } : le texte posé dessus est noir ou blanc selon sa clarté
+function colors(app) {
+  const acc = /^#[0-9a-f]{6}$/i.test(app.accent || '') ? app.accent : '#E9E6DF';
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(acc.slice(i, i + 2), 16) / 255).map(c => c <= 0.04 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return { acc, ink: 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.32 ? '#0B0C10' : '#FFFFFF' };
+}
+const shortName = (app) => String(app.name || '').replace(/^se7en\s+/i, '') || app.name;
+
+// une cartouche : l'icône en vignette, le nom imprimé sur l'étiquette, un voyant, le liseré de couleur
+function makeTile(app) {
+  const c = colors(app);
+  const t = h('div', { class: 'cart', role: 'option', title: app.name, style: '--c:' + c.acc + ';--ci:' + c.ink,
+    onclick: () => { if (state.selId === app.id) openSheet(app); else select(app); }, ondblclick: () => mainAction(app) },
+    h('div', { class: 'shell' },
+      h('div', { class: 'art' }, h('img', { src: iconOf(app), alt: '' })),
+      h('div', { class: 'label' }, h('small', {}, /^se7en\s/i.test(app.name) ? 'se7en' : 'Seventh'), h('b', {}, shortName(app))),
+      h('span', { class: 'grip' })),
+    h('span', { class: 'led' }), h('span', { class: 'ribbon' }), h('div', { class: 'mini', hidden: true }, h('i', {})));
+  return t;
+}
+function updateTile(app, t) {
+  const v = view(app), sel = state.selId === app.id;
+  t.classList.toggle('sel', sel);
+  t.classList.toggle('off', !v.installed && !!v.st);
+  t.setAttribute('aria-selected', sel ? 'true' : 'false');
+  const img = $('img', t), src = iconOf(app);
+  if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+  const rib = $('.ribbon', t), ribTxt = v.busy ? (v.busy.phase === 'uninstall' ? 'Retrait' : v.busy.phase === 'download' ? 'Téléchargement' : 'Installation') : v.update ? 'Mise à jour' : v.st && !v.installed ? 'Nouveau' : '';
+  rib.textContent = ribTxt;
+  rib.classList.toggle('on', !!ribTxt);
+  $('.led', t).className = 'led ' + (v.update ? 'up' : v.installed ? 'ok' : '');
+  const mini = $('.mini', t);
+  mini.hidden = !v.busy;
+  if (v.busy) { const { pct } = busyInfo(v.busy); mini.classList.toggle('indet', pct == null); $('i', mini).style.width = pct != null ? pct + '%' : ''; }
+}
+
 let renderQueued = 0;
 function render() {
   if (renderQueued) return;
   renderQueued = requestAnimationFrame(() => { renderQueued = 0; renderNow(); });
 }
 function renderNow() {
-  const grid = $('#grid');
-  grid.replaceChildren(...state.apps.map(app => {
-    const v = view(app);
-    return h('article', { class: 'card glass', onclick: () => openSheet(app) },
-      h('div', { class: 'card-head' },
-        h('img', { class: 'app-icon', src: iconOf(app), alt: '' }),
-        h('div', {}, h('h3', {}, app.name), h('div', { class: 'sub' }, app.subtitle || ''))),
-      h('p', { class: 'tag' }, app.tagline || ''),
-      h('span', { class: 'chip ' + v.chipKind }, v.chip),
-      v.busy ? busyBox(app, v.busy) : h('div', { class: 'card-foot' },
-        h('button', { class: 'btn link', onclick: (e) => { e.stopPropagation(); openSheet(app); } }, 'Détails'),
-        v.installed ? h('button', { class: 'btn link danger-link', title: 'Désinstaller ' + app.name, onclick: (e) => { e.stopPropagation(); askUninstall(app); } }, 'Désinstaller') : null,
-        h('div', { class: 'grow' }),
-        mainButton(app, v)));
-  }));
+  const rail = $('#grid');
+  if (!state.apps.some(a => a.id === state.selId) && state.apps.length) state.selId = state.apps[0].id;
+  // cartouches : créées une fois, dans l'ordre du catalogue
+  const ids = state.apps.map(a => a.id);
+  for (const [id, t] of tiles) if (!ids.includes(id)) { t.remove(); tiles.delete(id); }
+  state.apps.forEach((app, i) => {
+    let t = tiles.get(app.id);
+    if (!t) { t = makeTile(app); tiles.set(app.id, t); }
+    if (rail.children[i] !== t) rail.insertBefore(t, rail.children[i] || null);
+    updateTile(app, t);
+  });
+  $('#stage').classList.toggle('all', state.all);
+  renderFocus();
+
   const ups = state.apps.filter(a => view(a).update && !state.busy[a.id]);
   const inst = state.apps.filter(a => view(a).installed).length;
-  $('#hero-sub').textContent = inst + ' installée' + (inst > 1 ? 's' : '') + ' sur ' + state.apps.length + (ups.length ? ' · ' + ups.length + ' mise' + (ups.length > 1 ? 's' : '') + ' à jour disponible' + (ups.length > 1 ? 's' : '') : ' · tout est à jour');
-  $('#update-all').hidden = ups.length < 2;
-  $('#foot').textContent = 'Seventh OS ' + VERSION + (state.online ? '' : ' · liste des applis hors ligne');
+  $('#hero-sub').textContent = state.apps.length ? inst + '/' + state.apps.length : '';
+  $('#hero-sub').title = inst + ' installée' + (inst > 1 ? 's' : '') + ' sur ' + state.apps.length;
+  $('#update-all').disabled = !ups.length;
+  $('#update-all').title = ups.length ? 'Tout mettre à jour (' + ups.length + ')' : 'Tout est à jour';
+  $('#ups-badge').hidden = !ups.length;
+  $('#ups-badge').textContent = ups.length;
+  renderHints();
   if (state.sheet) openSheet(state.sheet, true);
 }
+let focusKey = '';
+function renderFocus() {
+  const app = selected(), f = $('#focus');
+  if (!app) { fill(f, h('div', {}, h('div', { class: 'kicker' }, 'Seventh OS'), h('h2', {}, state.apps.length ? '' : 'Démarrage…'))); return; }
+  const c = colors(app), root = document.documentElement.style;
+  root.setProperty('--acc', c.acc);
+  root.setProperty('--acc-ink', c.ink);
+  const v = view(app);
+  const sameApp = focusKey === app.id;
+  focusKey = app.id;
+  fill(f,
+    h('div', {},
+      h('div', { class: 'kicker' }, app.subtitle || ''),
+      h('h2', { style: sameApp ? 'animation:none' : null }, /^se7en\s/i.test(app.name) ? h('small', {}, 'se7en') : null, shortName(app)),
+      h('div', { class: 'line' }, h('span', { class: 'chip ' + v.chipKind }, v.chip), h('span', {}, app.tagline || ''))),
+    h('div', { class: 'acts' },
+      v.installed && !v.busy ? h('button', { class: 'sq danger', title: 'Désinstaller ' + app.name, onclick: () => askUninstall(app) }, SVG(ICO.trash)) : null,
+      v.installed && v.st.exe ? h('button', { class: 'sq', title: 'Ouvrir le dossier', onclick: () => ipcRenderer.send('os:show-folder', v.st.exe) }, SVG(ICO.folder)) : null,
+      h('button', { class: 'sq', title: 'Détails', onclick: () => openSheet(app) }, SVG(ICO.info)),
+      v.installed && v.update && !v.busy ? h('button', { class: 'btn', onclick: () => doOpen(app) }, 'Ouvrir') : null,
+      mainButton(app, v)),
+    v.busy ? busyBox(app, v.busy) : null);
+}
+// la barre du bas : les touches utiles (clavier et manette)
+function renderHints() {
+  const app = selected(), v = app ? view(app) : null;
+  const hint = (k, label, cls) => h('span', { class: 'h ' + (cls || '') }, h('span', { class: 'key' + (k.length === 1 ? ' round' : '') }, k), label);
+  const sheetOpen = !!state.sheet, confirmOpen = !$('#confirm').hidden;
+  const a = !v || v.busy ? null : v.installed && !v.update ? 'Ouvrir' : v.update ? 'Mettre à jour' : 'Installer';
+  fill($('#hints'),
+    h('span', {}, 'Seventh OS ' + VERSION + (state.online ? '' : ' · liste hors ligne')),
+    h('span', { class: 'grow' }),
+    confirmOpen ? [hint('A', 'Confirmer', 'a'), hint('B', 'Annuler')]
+      : [sheetOpen ? null : hint(state.all ? '✥' : '◀ ▶', 'Choisir'), sheetOpen ? null : hint('LB RB', state.all ? 'Accueil' : 'Bibliothèque'),
+        a ? hint('A', a, 'a') : null, sheetOpen ? hint('B', 'Fermer') : hint('X', 'Détails'),
+        v && v.installed && !v.busy ? hint('Y', 'Désinstaller') : null]);
+}
+
+// ------------------------------------------------------------------ sons de l'interface
+// Petits sons synthétisés (aucun fichier) : déplacement, onglet, validation, retour. Coupables (bouton en haut),
+// le choix est gardé sur ce PC.
+let audio = null;
+let soundOn = true;
+try { soundOn = localStorage.getItem('os-sound') !== 'off'; } catch (e) { /* par défaut : activés */ }
+function sfx(kind) {
+  if (!soundOn) return;
+  try {
+    audio = audio || new AudioContext();
+    const t0 = audio.currentTime;
+    const notes = { move: [[1320, 0.035]], edge: [[220, 0.06]], tab: [[880, 0.04], [1175, 0.05]], ok: [[660, 0.05], [990, 0.08]], back: [[740, 0.04], [494, 0.06]] }[kind] || [];
+    let t = t0;
+    for (const [f, d] of notes) {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = kind === 'edge' ? 'triangle' : 'sine';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(kind === 'move' ? 0.035 : 0.05, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g).connect(audio.destination);
+      o.start(t);
+      o.stop(t + d + 0.02);
+      t += d * 0.8;
+    }
+  } catch (e) { /* pas de son */ }
+}
+function setSound(on) {
+  soundOn = on;
+  $('#sound').classList.toggle('off', !on);
+  $('#sound').title = on ? 'Sons de l\'interface : activés' : 'Sons de l\'interface : coupés';
+  try { localStorage.setItem('os-sound', on ? 'on' : 'off'); } catch (e) { /* rien */ }
+}
+setSound(soundOn);
+$('#sound').addEventListener('click', () => { setSound(!soundOn); sfx('ok'); });
 
 function openSheet(app, keep) {
   state.sheet = app;
+  if (!keep) { sfx('ok'); select(app); renderHints(); }
   const v = view(app), l = v.l;
   const card = $('#sheet-card');
   const top = keep ? card.scrollTop : 0; // rafraîchie : on garde l'endroit où on lisait
-  card.replaceChildren(
-    h('button', { class: 'icon-btn glass close', title: 'Fermer', onclick: closeSheet }, '✕'),
+  fill(card,
+    h('button', { class: 'icon-btn close', title: 'Fermer', onclick: closeSheet }, '✕'),
     h('div', { class: 'card-head' },
       h('img', { class: 'app-icon', src: iconOf(app), alt: '' }),
-      h('div', {}, h('h2', {}, app.name), h('div', { class: 'sub' }, app.subtitle || ''), h('div', { style: 'margin-top:8px' }, h('span', { class: 'chip ' + v.chipKind }, v.chip)))),
+      h('div', {}, h('h2', {}, app.name), h('div', { class: 'sub' }, app.subtitle || ''), h('div', { style: 'margin-top:10px' }, h('span', { class: 'chip ' + v.chipKind }, v.chip)))),
     h('div', { class: 'sec' }, (app.description || []).map(p => h('p', {}, p))),
     app.features && app.features.length ? h('div', { class: 'sec' }, h('h4', {}, 'Ce qu\'elle fait'), h('div', { class: 'feat' }, app.features.map(f => h('span', {}, f)))) : null,
     h('div', { class: 'sec' }, h('h4', {}, 'Infos'), h('dl', { class: 'meta' },
@@ -236,14 +405,14 @@ function openSheet(app, keep) {
   if (keep) card.scrollTop = top;
   else $('#sheet').hidden = false;
 }
-function closeSheet() { state.sheet = null; $('#sheet').hidden = true; }
+function closeSheet() { if (state.sheet) sfx('back'); state.sheet = null; $('#sheet').hidden = true; renderHints(); }
 $('#sheet').addEventListener('click', (e) => { if (e.target.hasAttribute('data-close')) closeSheet(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (!$('#confirm').hidden) closeConfirm(false); else closeSheet(); } });
 
 // fenêtre de confirmation -> Promise<bool> (Annuler, Échap ou clic à côté : false)
 let confirmDone = null;
 function closeConfirm(ok) {
   $('#confirm').hidden = true;
+  renderHints();
   const d = confirmDone;
   confirmDone = null;
   if (d) d(ok);
@@ -257,6 +426,7 @@ function ask(title, text, okLabel, danger) {
   ok.className = 'btn ' + (danger ? 'danger' : 'primary');
   ok.onclick = () => closeConfirm(true);
   $('#confirm').hidden = false;
+  renderHints();
   return new Promise(resolve => { confirmDone = resolve; });
 }
 
@@ -318,25 +488,110 @@ $('#update-all').addEventListener('click', async () => {
   for (const a of state.apps.filter(x => view(x).update && !state.busy[x.id])) await doInstall(a);
 });
 
-// ------------------------------------------------------------------ mise à jour de Seventh OS
+// ------------------------------------------------------------------ mise à jour de Seventh OS (bouton rond du bas)
 async function checkHub() {
   try {
     const r = await O.hubUpdate(VERSION);
     if (!r.newer) return;
-    const b = $('#hub-update');
-    b.replaceChildren(h('img', { src: 'icons/seventh-os.png', style: 'width:34px;height:34px;border-radius:10px' }),
-      h('div', { class: 'grow' }, h('b', {}, 'Seventh OS ' + r.latest.version + ' est disponible'), r.latest.notes ? ' · ' + r.latest.notes : ''),
-      h('button', { class: 'btn update', onclick: async (e) => {
-        e.target.disabled = true;
-        e.target.textContent = 'Téléchargement…';
-        try {
-          const file = await O.downloadHub(r.latest, (d, t) => { e.target.textContent = 'Téléchargement · ' + Math.round(d / t * 100) + ' %'; });
-          ipcRenderer.send('os:quit-and-run', { file, args: O.HUB_ARGS });
-        } catch (err) { toast('Mise à jour de Seventh OS : ' + err.message, true); e.target.disabled = false; e.target.textContent = 'Installer'; }
-      } }, 'Installer'));
-    b.hidden = false;
+    state.hub = r.latest;
+    $('#hub-badge').hidden = false;
+    $('#hub-label').textContent = 'Seventh OS ' + r.latest.version + ' disponible';
+    toast('Seventh OS ' + r.latest.version + ' est disponible : bouton Seventh OS en bas pour l\'installer.');
   } catch (e) { /* pas encore publié ou hors ligne */ }
 }
+let hubBusy = false;
+$('#hub-btn').addEventListener('click', async () => {
+  const m = state.hub;
+  if (!m) { toast('Seventh OS ' + VERSION + ' est à jour.'); return; }
+  if (hubBusy) return;
+  if (!await ask('Seventh OS ' + m.version, (m.notes ? m.notes + ' ' : '') + 'Seventh OS va se fermer, s\'installer puis se rouvrir tout seul.', 'Installer')) return;
+  hubBusy = true;
+  const label = $('#hub-label');
+  try {
+    const file = await O.downloadHub(m, (d, t) => { label.textContent = 'Téléchargement · ' + Math.round(d / t * 100) + ' %'; });
+    ipcRenderer.send('os:quit-and-run', { file, args: O.HUB_ARGS });
+  } catch (err) { toast('Mise à jour de Seventh OS : ' + err.message, true); label.textContent = 'Seventh OS ' + m.version + ' disponible'; }
+  finally { hubBusy = false; }
+});
+
+// ------------------------------------------------------------------ horloge
+function tick() {
+  const d = new Date();
+  $('#clock').textContent = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  $('#date').textContent = d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '');
+}
+tick();
+setInterval(tick, 10000);
+
+// ------------------------------------------------------------------ clavier et manette
+// ◀ ▶ (▲ ▼ en grille) : choisir · A / Entrée : action · X / Espace / I : détails · Y / Suppr : désinstaller
+// B / Échap / Retour arrière : fermer
+function press(btn) {
+  if ($('#hub').hidden) return false;
+  if (!$('#confirm').hidden) {
+    if (btn === 'A') $('#confirm-ok').click();
+    else if (btn === 'B') closeConfirm(false);
+    return true;
+  }
+  const app = selected();
+  if (state.sheet) {
+    if (btn === 'B' || btn === 'X') closeSheet();
+    else if (btn === 'A') mainAction(state.sheet);
+    else if (btn === 'Y' && view(state.sheet).installed) askUninstall(state.sheet);
+    else return false;
+    return true;
+  }
+  if (btn === 'LB') setTab(false);
+  else if (btn === 'RB') setTab(true);
+  else if (btn === 'left') move(-1, 0);
+  else if (btn === 'right') move(1, 0);
+  else if (btn === 'up') { if (state.all) move(0, -1); else return false; }
+  else if (btn === 'down') { if (state.all) move(0, 1); else return false; }
+  else if (btn === 'A' && app) mainAction(app);
+  else if (btn === 'X' && app) openSheet(app);
+  else if (btn === 'Y' && app && view(app).installed) askUninstall(app);
+  else return false;
+  return true;
+}
+document.addEventListener('keydown', (e) => {
+  if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  // un bouton qui a le focus garde son Entrée / Espace (clic au clavier)
+  const onButton = e.target && e.target.tagName === 'BUTTON' && !e.target.classList.contains('tile');
+  const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Escape: 'B', Backspace: 'B', Delete: 'Y', i: 'X', I: 'X', q: 'LB', Q: 'LB', e: 'RB', E: 'RB', PageUp: 'LB', PageDown: 'RB' };
+  let btn = map[e.key];
+  if (!onButton && e.key === 'Enter') btn = 'A';
+  if (!onButton && e.key === ' ') btn = 'X';
+  if (btn && press(btn)) e.preventDefault();
+});
+// Manette (API Gamepad) : boutons standard (0 = A / croix, 1 = B / rond, 2 = X / carré, 3 = Y / triangle),
+// croix directionnelle ou stick gauche, avec répétition quand on reste appuyé.
+// Seules les manettes reconnues (mapping « standard ») comptent ; ce qui est déjà enfoncé quand une manette
+// apparaît (stick qui dérive, gâchette lue comme un axe) est ignoré jusqu'à ce que ce soit relâché.
+const pad = { prev: {}, next: {}, seen: new Set() };
+const PAD_BTN = { 0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'LB', 5: 'RB', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+function pollPad() {
+  const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+  const now = performance.now(), cur = {};
+  for (const g of gps) {
+    if (g.mapping !== 'standard') continue;
+    const fresh = !pad.seen.has(g.index);
+    pad.seen.add(g.index);
+    for (const [i, name] of Object.entries(PAD_BTN)) if (g.buttons[i] && g.buttons[i].pressed) cur[name] = true;
+    const x = g.axes[0] || 0, y = g.axes[1] || 0;
+    if (x < -0.6) cur.left = true; if (x > 0.6) cur.right = true;
+    if (y < -0.6) cur.up = true; if (y > 0.6) cur.down = true;
+    if (fresh) Object.assign(pad.prev, cur);
+  }
+  for (const name of Object.keys(cur)) {
+    const dir = /^(left|right|up|down)$/.test(name);
+    if (!pad.prev[name]) { press(name); pad.next[name] = now + 380; }
+    else if (dir && now >= pad.next[name]) { press(name); pad.next[name] = now + 130; }
+  }
+  pad.prev = cur;
+  requestAnimationFrame(pollPad);
+}
+window.addEventListener('gamepadconnected', () => toast('Manette connectée : ◀ ▶ pour choisir, A pour valider, LB / RB pour changer de vue.'), { once: true });
+requestAnimationFrame(pollPad);
 
 // ------------------------------------------------------------------ démarrage
 function start() {

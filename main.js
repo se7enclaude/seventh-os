@@ -6,7 +6,8 @@ const path = require('path');
 const fs = require('fs');
 const cp = require('child_process');
 
-const DATA = path.join(app.getPath('appData'), 'Seventh OS');
+// OS_DATA (tools/run.js --isolated) : dossier de données à part, pour lancer les sources à côté du Seventh OS installé
+const DATA = process.env.OS_DATA || path.join(app.getPath('appData'), 'Seventh OS');
 const STATE = path.join(DATA, 'app.json');
 const LOG = path.join(DATA, 'crash.log');
 app.setPath('userData', path.join(DATA, 'app'));

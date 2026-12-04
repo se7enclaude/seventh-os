@@ -4,6 +4,8 @@
  * Un clic ou une touche la passe. Une fois par lancement (pas quand l'interface se recharge). */
 (function () {
   'use strict';
+  // capture de vérification (tools/run.js --shot) : directement l'accueil
+  if (typeof process !== 'undefined' && process.env && process.env.OS_SHOT) return;
   try {
     if (sessionStorage.getItem('boot-done') === '1') return;
     sessionStorage.setItem('boot-done', '1');
@@ -32,7 +34,7 @@
   }
   function mount() {
     document.body.appendChild(root);
-    root.querySelectorAll('.boot-title .os').forEach(function (s) { s.style.color = '#E9A19A'; });
+    root.querySelectorAll('.boot-title .os').forEach(function (s) { s.style.color = 'rgba(255, 255, 255, .45)'; });
     root.querySelectorAll('.boot-app img').forEach(function (img) {
       img.addEventListener('error', function () { img.parentNode.remove(); }); // pas d'attribut onerror : la CSP l'interdit
     });
