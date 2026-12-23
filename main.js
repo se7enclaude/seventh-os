@@ -12,6 +12,8 @@ const STATE = path.join(DATA, 'app.json');
 const LOG = path.join(DATA, 'crash.log');
 app.setPath('userData', path.join(DATA, 'app'));
 if (!app.requestSingleInstanceLock()) app.quit();
+// captures de vérification (tools/run.js --shot) : la fenêtre reste rendue à 60 i/s même cachée derrière d'autres
+if (process.env.OS_SHOT) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 
 let win = null;
 const readState = () => { try { return JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch (e) { return {}; } };
@@ -43,7 +45,7 @@ function createWindow() {
     width: st.w || 1180, height: st.h || 760, x: st.x, y: st.y, minWidth: 860, minHeight: 600,
     title: 'Seventh OS', backgroundColor: '#16191B', show: false, autoHideMenuBar: true,
     icon: path.join(__dirname, 'build', 'icon.ico'),
-    webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false, spellcheck: false }
+    webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false, spellcheck: false, backgroundThrottling: !process.env.OS_SHOT }
   });
   if (st.max) win.maximize();
   Menu.setApplicationMenu(null);

@@ -232,6 +232,10 @@ function setTab(all) {
   state.all = all;
   sfx('tab');
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', (t.dataset.tab === 'all') === all));
+  const stage = $('#stage');
+  stage.classList.remove('swap');
+  void stage.offsetWidth; // relance l'animation
+  stage.classList.add('swap');
   render();
   select(selected());
 }
@@ -250,6 +254,7 @@ function makeTile(app) {
   const c = colors(app);
   const t = h('div', { class: 'cart', role: 'option', title: app.name, style: '--c:' + c.acc + ';--ci:' + c.ink,
     onclick: () => { if (state.selId === app.id) openSheet(app); else select(app); }, ondblclick: () => mainAction(app) },
+    h('span', { class: 'glow' }),
     h('div', { class: 'shell' },
       h('div', { class: 'art' }, h('img', { src: iconOf(app), alt: '' })),
       h('div', { class: 'label' }, h('small', {}, /^se7en\s/i.test(app.name) ? 'se7en' : 'Seventh'), h('b', {}, shortName(app))),
@@ -331,7 +336,7 @@ function renderFocus() {
 function renderHints() {
   const app = selected(), v = app ? view(app) : null;
   const hint = (k, label, cls) => h('span', { class: 'h ' + (cls || '') }, h('span', { class: 'key' + (k.length === 1 ? ' round' : '') }, k), label);
-  const sheetOpen = !!state.sheet, confirmOpen = !$('#confirm').hidden;
+  const sheetOpen = !!state.sheet, confirmOpen = isOpen($('#confirm'));
   const a = !v || v.busy ? null : v.installed && !v.update ? 'Ouvrir' : v.update ? 'Mettre à jour' : 'Installer';
   fill($('#hints'),
     h('span', {}, 'Seventh OS ' + VERSION + (state.online ? '' : ' · liste hors ligne')),
@@ -376,6 +381,8 @@ function setSound(on) {
   try { localStorage.setItem('os-sound', on ? 'on' : 'off'); } catch (e) { /* rien */ }
 }
 setSound(soundOn);
+const warmAudio = () => { if (soundOn && !audio) { try { audio = new AudioContext(); } catch (e) { /* pas de son */ } } };
+if (window.requestIdleCallback) requestIdleCallback(warmAudio, { timeout: 3000 }); else setTimeout(warmAudio, 1500);
 $('#sound').addEventListener('click', () => { setSound(!soundOn); sfx('ok'); });
 
 function openSheet(app, keep) {
@@ -403,15 +410,24 @@ function openSheet(app, keep) {
       h('div', { class: 'grow' }),
       v.installed ? h('button', { class: 'btn ghost', onclick: () => askUninstall(app) }, 'Désinstaller') : null));
   if (keep) card.scrollTop = top;
-  else $('#sheet').hidden = false;
+  else showAnimated($('#sheet'));
 }
-function closeSheet() { if (state.sheet) sfx('back'); state.sheet = null; $('#sheet').hidden = true; renderHints(); }
+// fermeture en glissé + fondu (180 ms), puis cachée ; rouverte entre-temps : l'animation est annulée
+function hideAnimated(el) {
+  if (el.hidden) return;
+  el.classList.add('out');
+  clearTimeout(el._out);
+  el._out = setTimeout(() => { el.hidden = true; el.classList.remove('out'); }, 180);
+}
+const isOpen = (el) => !el.hidden && !el.classList.contains('out'); // pas en train de se fermer
+function showAnimated(el) { clearTimeout(el._out); el.classList.remove('out'); el.hidden = false; }
+function closeSheet() { if (state.sheet) sfx('back'); state.sheet = null; hideAnimated($('#sheet')); renderHints(); }
 $('#sheet').addEventListener('click', (e) => { if (e.target.hasAttribute('data-close')) closeSheet(); });
 
 // fenêtre de confirmation -> Promise<bool> (Annuler, Échap ou clic à côté : false)
 let confirmDone = null;
 function closeConfirm(ok) {
-  $('#confirm').hidden = true;
+  hideAnimated($('#confirm'));
   renderHints();
   const d = confirmDone;
   confirmDone = null;
@@ -425,7 +441,7 @@ function ask(title, text, okLabel, danger) {
   ok.textContent = okLabel;
   ok.className = 'btn ' + (danger ? 'danger' : 'primary');
   ok.onclick = () => closeConfirm(true);
-  $('#confirm').hidden = false;
+  showAnimated($('#confirm'));
   renderHints();
   return new Promise(resolve => { confirmDone = resolve; });
 }
@@ -528,7 +544,7 @@ setInterval(tick, 10000);
 // B / Échap / Retour arrière : fermer
 function press(btn) {
   if ($('#hub').hidden) return false;
-  if (!$('#confirm').hidden) {
+  if (isOpen($('#confirm'))) {
     if (btn === 'A') $('#confirm-ok').click();
     else if (btn === 'B') closeConfirm(false);
     return true;
@@ -567,7 +583,7 @@ document.addEventListener('keydown', (e) => {
 // les petits mouvements). Dans la Bibliothèque, la molette fait défiler le rayonnage comme d'habitude.
 let wheelSum = 0, wheelAt = 0;
 $('#stage').addEventListener('wheel', (e) => {
-  if (state.all || state.sheet || !$('#confirm').hidden) return;
+  if (state.all || state.sheet || isOpen($('#confirm'))) return;
   e.preventDefault();
   const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
   const now = performance.now();
@@ -603,10 +619,16 @@ function pollPad() {
     else if (dir && now >= pad.next[name]) { press(name); pad.next[name] = now + 130; }
   }
   pad.prev = cur;
-  requestAnimationFrame(pollPad);
+  if (gps.length) requestAnimationFrame(pollPad);
+  else pad.polling = false;
 }
-window.addEventListener('gamepadconnected', () => toast('Manette connectée : ◀ ▶ pour choisir, A pour valider, LB / RB pour changer de vue.'), { once: true });
-requestAnimationFrame(pollPad);
+function startPad() { if (!pad.polling) { pad.polling = true; requestAnimationFrame(pollPad); } }
+let padToast = false;
+window.addEventListener('gamepadconnected', () => {
+  startPad();
+  if (!padToast) { padToast = true; toast('Manette connectée : ◀ ▶ pour choisir, A pour valider, LB / RB pour changer de vue.'); }
+});
+startPad(); // une manette déjà branchée au lancement
 
 // ------------------------------------------------------------------ démarrage
 function start() {
