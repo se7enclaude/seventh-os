@@ -511,22 +511,27 @@ async function checkHub() {
     if (!r.newer) return;
     state.hub = r.latest;
     $('#hub-badge').hidden = false;
-    $('#hub-label').textContent = 'Seventh OS ' + r.latest.version + ' disponible';
+    hubLabel('Seventh OS ' + r.latest.version + ' disponible');
     toast('Seventh OS ' + r.latest.version + ' est disponible : bouton Seventh OS en bas pour l\'installer.');
   } catch (e) { /* pas encore publié ou hors ligne */ }
 }
 let hubBusy = false;
+// le bouton rond n'a pas d'étiquette visible : l'état passe par son infobulle (et l'anneau de progression en CSS)
+function hubLabel(t) { const b = $('#hub-btn'); if (b) b.title = t; }
 $('#hub-btn').addEventListener('click', async () => {
   const m = state.hub;
   if (!m) { toast('Seventh OS ' + VERSION + ' est à jour.'); return; }
   if (hubBusy) return;
   if (!await ask('Seventh OS ' + m.version, (m.notes ? m.notes + ' ' : '') + 'Seventh OS va se fermer, s\'installer puis se rouvrir tout seul.', 'Installer')) return;
   hubBusy = true;
-  const label = $('#hub-label');
+  const btn = $('#hub-btn');
+  btn.classList.add('busy');
+  toast('Téléchargement de Seventh OS ' + m.version + '…');
   try {
-    const file = await O.downloadHub(m, (d, t) => { label.textContent = 'Téléchargement · ' + Math.round(d / t * 100) + ' %'; });
+    const file = await O.downloadHub(m, (d, t) => { const p = t ? Math.round(d / t * 100) : 0; btn.style.setProperty('--p', p + '%'); hubLabel('Téléchargement · ' + p + ' %'); });
+    hubLabel('Installation de Seventh OS ' + m.version + '…');
     ipcRenderer.send('os:quit-and-run', { file, args: O.HUB_ARGS });
-  } catch (err) { toast('Mise à jour de Seventh OS : ' + err.message, true); label.textContent = 'Seventh OS ' + m.version + ' disponible'; }
+  } catch (err) { toast('Mise à jour de Seventh OS : ' + err.message, true); btn.classList.remove('busy'); hubLabel('Seventh OS ' + m.version + ' disponible'); }
   finally { hubBusy = false; }
 });
 

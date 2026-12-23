@@ -109,6 +109,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .sysbtn:hover:not(:disabled) { background: var(--shell-3); color: #fff; }
 .sysbtn:disabled { opacity: 0.35; cursor: default; }
 .sysbtn svg { width: 18px; height: 18px; }
+/* mise à jour de Seventh OS en cours : anneau de progression autour du bouton (--p posé par app.js) */
+.sysbtn.busy { color: #fff; }
+.sysbtn.busy::after { content: ''; position: absolute; inset: -3px; border-radius: 14px; pointer-events: none;
+  background: conic-gradient(var(--acc) var(--p, 0%), transparent 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; padding: 2px; }
 #sound .mute { display: none; }
 #sound.off .mute { display: inline; }
 #sound.off .wave { display: none; }

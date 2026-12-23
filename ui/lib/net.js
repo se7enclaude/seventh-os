@@ -111,7 +111,7 @@
       res.on('data', c => {
         done += c.length;
         const now = Date.now();
-        if (o.onProgress && (now - last > 250 || done === total)) { last = now; o.onProgress(done, total); }
+        if (o.onProgress && (now - last > 250 || done === total)) { last = now; try { o.onProgress(done, total); } catch (e) { /* un souci d'affichage ne coupe pas le téléchargement */ } }
       });
       res.on('error', reject);
       out.on('error', reject);
@@ -157,7 +157,7 @@
         res2.on('data', c => {
           done += c.length;
           const now = Date.now();
-          if (o.onProgress && (now - last > 250 || done === total)) { last = now; o.onProgress(done, total); }
+          if (o.onProgress && (now - last > 250 || done === total)) { last = now; try { o.onProgress(done, total); } catch (e) { /* un souci d'affichage ne coupe pas le téléchargement */ } }
         });
         res2.on('error', reject);
         out.on('error', reject);
