@@ -598,7 +598,10 @@ $('#stage').addEventListener('wheel', (e) => {
 // croix directionnelle ou stick gauche, avec répétition quand on reste appuyé.
 // Seules les manettes reconnues (mapping « standard ») comptent ; ce qui est déjà enfoncé quand une manette
 // apparaît (stick qui dérive, gâchette lue comme un axe) est ignoré jusqu'à ce que ce soit relâché.
-const pad = { prev: {}, next: {}, seen: new Set() };
+// Fenêtre pas au premier plan (un jeu devant, par exemple) : la manette est ignorée. Au retour, ce qui est encore
+// enfoncé est ignoré aussi jusqu'à ce que ce soit relâché (« resync »).
+const pad = { prev: {}, next: {}, seen: new Set(), resync: false };
+window.addEventListener('focus', () => { pad.resync = true; }); // la boucle a pu être en pause, fenêtre cachée
 const PAD_BTN = { 0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'LB', 5: 'RB', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 function pollPad() {
   const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
@@ -613,7 +616,10 @@ function pollPad() {
     if (y < -0.6) cur.up = true; if (y > 0.6) cur.down = true;
     if (fresh) Object.assign(pad.prev, cur);
   }
+  const ignore = !document.hasFocus() || pad.resync;
+  pad.resync = false;
   for (const name of Object.keys(cur)) {
+    if (ignore) { pad.next[name] = Infinity; continue; } // pas de répétition non plus
     const dir = /^(left|right|up|down)$/.test(name);
     if (!pad.prev[name]) { press(name); pad.next[name] = now + 380; }
     else if (dir && now >= pad.next[name]) { press(name); pad.next[name] = now + 130; }
