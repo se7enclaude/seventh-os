@@ -237,6 +237,28 @@
    "manifestKey": "setup",
    "uninstallKey": "{1A9955C2-B244-4539-87BD-0046C5A2DD9E}_is1",
    "exe": "se7en Browser.exe"
+  },
+  {
+   "id": "se7en-remover",
+   "name": "se7en Remover",
+   "subtitle": "Désinstaller · Surveiller · Nettoyer",
+   "tagline": "Désinstalle à fond, sans laisser la moindre trace.",
+   "accent": "#12B8F2",
+   "description": [
+    "Lance le désinstalleur d'un programme, attend qu'il ait vraiment fini, puis cherche tout ce qu'il a laissé : dossiers, registre, raccourcis, services, tâches, démarrage. Tu coches, il supprime : fichiers à la Corbeille, registre sauvegardé, et tout se restaure en un clic. Un par un, ou plusieurs d'un coup.",
+    "Et aussi : lancer un programme sous surveillance pour voir tout ce qu'il ouvre et installe, retrouver les programmes oubliés, couper ce qui ralentit le démarrage, récupérer des Go de caches, viser un pop-up pour savoir d'où il vient. Le même design console que Seventh OS, jouable à la manette."
+   ],
+   "features": ["Désinstallation en série + recherche des restes", "Lancer sous surveillance : processus, Internet, installations", "Mode chasseur, programmes oubliés, démarrage, caches", "Design console, jouable à la manette"],
+   "requires": "Windows 10/11 · droits administrateur demandés au lancement",
+   "keeps": "Tes réglages et l'historique des nettoyages (sauvegardes du registre) sont gardés.",
+   "repo": "se7enclaude/se7en-remover",
+   "private": false,
+   "kind": "portable",
+   "asset": "se7en-Remover.exe",
+   "installDir": "%LOCALAPPDATA%\\Programs\\se7en Remover",
+   "exe": "se7en Remover.exe",
+   "shortcuts": ["programs", "desktop"],
+   "cleanup": { "args": ["--uninstall-cleanup"], "minVersion": "1.0.0" }
   }
  ]
 }
